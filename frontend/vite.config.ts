@@ -22,7 +22,18 @@ export default defineConfig({
     alias: { "recur-off-chain": `${offChain}/src/index.ts` },
     dedupe: ["react", "react-dom", "@meshsdk/core", "@contracts-library/meshjs"],
   },
-  server: { port: 5173, fs: { allow: [".", offChain] } },
+  server: {
+    port: 5173,
+    fs: { allow: [".", offChain] },
+    // Same route as public/vercel.json: the browser calls /koios, we forward.
+    proxy: {
+      "/koios": {
+        target: "https://preprod.koios.rest",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/koios/, ""),
+      },
+    },
+  },
   build: { target: "es2022", chunkSizeWarningLimit: 6000 },
   optimizeDeps: { esbuildOptions: { target: "es2022" } },
 });
