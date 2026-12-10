@@ -315,3 +315,4 @@ a { color: var(--teal); }
 .greet p { color: var(--muted); font-weight: 300; }
 @media (max-width: 860px) { .how ol { grid-template-columns: 1fr; } }
 .toast span { max-height: 40vh; overflow: auto; word-break: break-word; }
+.btn-sm { padding: 7px 14px; font-size: 0.85rem; }
