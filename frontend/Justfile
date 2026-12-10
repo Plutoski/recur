@@ -1,0 +1,18 @@
+# Frontend (Vite + React) for Recur, against preprod.
+# Needs a provider key in .env.local (see .env.example).
+
+_install:
+    @if [ ! -d node_modules ] || [ package.json -nt node_modules ]; then npm install --no-fund --no-audit --loglevel=error; fi
+
+_offchain:
+    @just -f ../off-chain/Justfile build
+
+dev: _install _offchain
+    @if [ ! -f .env.local ]; then cp .env.example .env.local; echo "Created frontend/.env.local: add your preprod Blockfrost or Koios key."; fi
+    npx vite --host
+
+build: _install _offchain
+    npm run build
+
+clean:
+    rm -rf node_modules dist
