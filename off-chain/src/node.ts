@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { config as loadDotenv } from "dotenv";
 import {
   BlockfrostProvider,
+  KoiosProvider,
   customNetwork,
   MeshWallet,
   NetworkInput,
@@ -32,12 +33,18 @@ const demeterUrl = (network: Network, apiKey: string) =>
 //     needed, and the devnet's faucet (YACI_ADMIN_URL) can fund wallets.
 //   • INDEXER_URL absent → Blockfrost (BLOCKFROST_PROJECT_ID, e.g. a
 //     preprod key from blockfrost.io), else Demeter (DEMETER_API_KEY).
-export type ChainProvider = BlockfrostProvider | YaciProvider;
+export type ChainProvider = BlockfrostProvider | YaciProvider | KoiosProvider;
+
+const koiosNetwork = () => {
+  const n = process.env.CARDANO_NETWORK ?? "preprod";
+  return (n === "mainnet" ? "api" : n) as "api" | "preprod" | "preview";
+};
 
 export type ProviderConfig =
   | { kind: "yaci"; url: string; adminUrl?: string }
   | { kind: "blockfrost"; url: string }
-  | { kind: "blockfrost-key"; projectId: string };
+  | { kind: "blockfrost-key"; projectId: string }
+  | { kind: "koios"; token?: string };
 
 export type RecurEnv = {
   network: Network;
@@ -83,13 +90,14 @@ export function loadEnv(
     provider = { kind: "yaci", url: indexerUrl, adminUrl: adminUrl || undefined };
   } else if ((process.env.BLOCKFROST_PROJECT_ID ?? "").trim()) {
     provider = { kind: "blockfrost-key", projectId: process.env.BLOCKFROST_PROJECT_ID!.trim() };
-  } else {
-    const apiKey = (process.env.DEMETER_API_KEY ?? "").trim();
-    if (!apiKey) missing.push("BLOCKFROST_PROJECT_ID or DEMETER_API_KEY (or start a local devnet: INDEXER_URL)");
+  } else if ((process.env.DEMETER_API_KEY ?? "").trim()) {
     provider = {
       kind: "blockfrost",
-      url: demeterUrl(network in NETWORK_IDS ? network : "preview", apiKey),
+      url: demeterUrl(network in NETWORK_IDS ? network : "preprod", process.env.DEMETER_API_KEY!.trim()),
     };
+  } else {
+    // No key: Koios (public, rate-limited; KOIOS_TOKEN raises the limit).
+    provider = { kind: "koios", token: (process.env.KOIOS_TOKEN ?? "").trim() || undefined };
   }
 
   // A signing wallet is needed in both modes.
@@ -116,6 +124,9 @@ export function createProvider(config: ProviderConfig): ChainProvider {
       : new YaciProvider(config.url);
   }
   if (config.kind === "blockfrost-key") return new BlockfrostProvider(config.projectId);
+  // Mesh sends an auth header only when a token is given, so public Koios
+  // works with none; its type still asks for a string.
+  if (config.kind === "koios") return new KoiosProvider(koiosNetwork(), config.token as string);
   // A URL (not a project id) selects Mesh's custom-endpoint mode.
   return new BlockfrostProvider(config.url);
 }

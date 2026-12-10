@@ -20,12 +20,22 @@ export function availableWallets(): WalletInfo[] {
     .map(([id, w]) => ({ id, name: w.name, icon: w.icon }));
 }
 
-export function makeProvider(): SubscriptionProvider | null {
-  const bf = (import.meta.env.VITE_BLOCKFROST_PROJECT_ID ?? "").trim();
-  if (bf) return new BlockfrostProvider(bf);
-  const koios = (import.meta.env.VITE_KOIOS_TOKEN ?? "").trim();
-  if (koios || import.meta.env.VITE_USE_KOIOS) return new KoiosProvider("preprod", koios);
-  return null;
+/**
+ * The preprod provider, from the first key set in .env.local:
+ * Blockfrost, then Demeter (Blockfrost-compatible), then a Koios token.
+ * With none set, public Koios (no key, rate-limited) so the app still runs.
+ */
+export function makeProvider(): { provider: SubscriptionProvider; name: string } {
+  const env = import.meta.env;
+  const bf = (env.VITE_BLOCKFROST_PROJECT_ID ?? "").trim();
+  if (bf) return { provider: new BlockfrostProvider(bf), name: "Blockfrost" };
+  const demeter = (env.VITE_DEMETER_API_KEY ?? "").trim();
+  if (demeter) {
+    const url = `https://${demeter}.cardano-preprod.blockfrost-m1.demeter.run/api/v0`;
+    return { provider: new BlockfrostProvider(url), name: "Demeter" };
+  }
+  const koios = (env.VITE_KOIOS_TOKEN ?? "").trim();
+  return { provider: new KoiosProvider("preprod", koios || undefined), name: koios ? "Koios" : "public Koios" };
 }
 
 export async function connect(id: string, provider: SubscriptionProvider): Promise<SubscriptionContract> {

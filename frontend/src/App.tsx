@@ -128,7 +128,7 @@ function Strip({ states, max = 24 }: { states: Stub[]; max?: number }) {
 // --------------------------------------------------------------------- app
 
 export function App() {
-  const provider = useMemo(makeProvider, []);
+  const { provider, name: providerName } = useMemo(makeProvider, []);
   const [wallets, setWallets] = useState<WalletInfo[]>([]);
   const [contract, setContract] = useState<SubscriptionContract | null>(null);
   const [me, setMe] = useState<string>("");
@@ -169,7 +169,6 @@ export function App() {
   }, [refresh]);
 
   async function onConnect(id: string) {
-    if (!provider) return;
     try {
       const c = await connect(id, provider);
       setContract(c);
@@ -194,8 +193,6 @@ export function App() {
       setToast({ kind: "error", text: /declin|reject|cancel/i.test(msg) ? "You declined in your wallet. Nothing was sent." : msg });
     }
   }
-
-  if (!provider) return <MissingKey />;
 
   return (
     <div className="page">
@@ -297,7 +294,7 @@ export function App() {
       )}
 
       <footer className="foot">
-        Built on ContractsLibrary authorization, running on Cardano Preprod.
+        Built on ContractsLibrary authorization, running on Cardano Preprod via {providerName}.
         {contract && (
           <>
             {" "}Contract <code title={contract.address}>{short(contract.address)}</code>
@@ -596,21 +593,6 @@ function DemoCard({ now }: { now: bigint }) {
 }
 
 // -------------------------------------------------------------------- misc
-
-function MissingKey() {
-  return (
-    <div className="page">
-      <section className="intro">
-        <h1>Add a preprod provider key to start.</h1>
-        <p>
-          Copy <code>frontend/.env.example</code> to <code>frontend/.env.local</code> and set{" "}
-          <code>VITE_BLOCKFROST_PROJECT_ID</code> (free at blockfrost.io, pick Preprod) or <code>VITE_KOIOS_TOKEN</code>.
-          Then restart <code>just frontend</code>.
-        </p>
-      </section>
-    </div>
-  );
-}
 
 function Loop() {
   return (

@@ -51,11 +51,15 @@ story on a real local chain:
 ## Try it on preprod
 
 You need a Cardano wallet (Lace, Eternl) on **Preprod** with test ADA from the
-[faucet](https://docs.cardano.org/cardano-testnets/tools/faucet), and a free
-Blockfrost preprod project id (or a Koios token).
+[faucet](https://docs.cardano.org/cardano-testnets/tools/faucet). No API key
+is required: with none set, the app and CLI use public Koios. For higher
+limits, set one preprod key in `frontend/.env.local`: a
+[Demeter](https://demeter.run) key (Blockfrost-compatible), a Koios token, or
+an existing Blockfrost project id. Blockfrost stopped new sign-ups on
+1 December 2026 and closes preprod on 30 December.
 
 ```bash
-cp frontend/.env.example frontend/.env.local   # set VITE_BLOCKFROST_PROJECT_ID
+cp frontend/.env.example frontend/.env.local   # optional: add a Demeter, Koios or Blockfrost key
 just frontend                                  # http://localhost:5173
 ```
 
