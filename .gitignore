@@ -24,9 +24,10 @@ off-chain/.env
 .DS_Store
 Thumbs.db
 
-# Blueprints are build outputs (aiken build is deterministic)
+# The on-chain copy is a build output. blueprint/plutus.json is committed so
+# hosts without Aiken (Vercel) can build the frontend; `just build` rewrites it
+# byte for byte (aiken build is deterministic).
 on-chain/plutus.json
-blueprint/plutus.json
 frontend/.env.local
 devnet/.yaci-devnet.log
 devnet/logs/

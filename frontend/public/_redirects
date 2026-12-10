@@ -1,0 +1,2 @@
+# Netlify: forward /koios to Koios preprod (same rule as vercel.json and the dev server)
+/koios/*  https://preprod.koios.rest/:splat  200

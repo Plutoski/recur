@@ -1,0 +1,258 @@
+{
+  "preamble": {
+    "title": "recur/on-chain",
+    "description": "On-chain validators for recur",
+    "version": "0.0.0",
+    "plutusVersion": "v3",
+    "compiler": {
+      "name": "Aiken",
+      "version": "v1.1.24+bacbeb3"
+    },
+    "license": "Apache-2.0"
+  },
+  "validators": [
+    {
+      "title": "subscription.subscription.spend",
+      "datum": {
+        "title": "datum",
+        "schema": {
+          "$ref": "#/definitions/recur~1billing~1SubscriptionDatum"
+        }
+      },
+      "redeemer": {
+        "title": "redeemer",
+        "schema": {
+          "$ref": "#/definitions/recur~1billing~1SubscriptionRedeemer"
+        }
+      },
+      "compiledCode": "59076a01010029800aba2aba1aba0aab9faab9eaab9dab9a488888896600264653001300800198041804800cdc3a400530080024888966002600460106ea800e2653001300d00198069807000cdc3a400091119912cc004c00c0062b3001300f37540150028b20208acc004c0200062b3001300f37540150028b20208b201a40342b30013001300c37540051332259800980198071baa0018cc004c048c03cdd5000c88966002600c60226ea800e264646600200200844b30010018a508acc004cdc79bae30180010038a51899801001180c800a02640586eb8c054c048dd5001c4c8cc004004008896600200314a115980099baf005301330170018a51899801001180c000a0244054808246026602860286028602860280032301330143014301430143014301400191809980a180a180a180a180a180a180a180a000cdc424001222323322330020020012259800800c00e26464b30013372200c00315980099b8f00600189bad3017002802a02a899802002180d801a02a375c602a002603000280b0c8c8cc0040040188966002003003899192cc004cdc8804000c56600266e3c02000626eacc06000a00a80b2266008008603800680b0dd7180b000980c800a02e14bd6f7b6300a40012301330143014301400191809980a180a180a180a000c8c04cc05000646026602860280032301330143014301430143014301430140019b804800922222222222223322598009809180e9baa0198cc0048896600266ebcc090c084dd500180144cdd7980418109baa0030018a50407d2259800800c5200089802998010011812000a0429803180f1baa00f980f1baa01648888c8c8cc89660033001300e302637540333758605260540053756605200680b22b3001300a0198acc004cdc3a4008604a6ea8c034c098dd500344c96600266e2400520008a518992cc004cdc49991199119801001000912cc0040062900044cc896600330013016302e3754005006802a02089809800c400502c1817800998010011818000a05a3758605a012605660506ea8020c03cc0a0dd50041801800c4c8cc004004008896600200314a3159800992cc0056600266ebd30103d87a80003015302b37540031323300100132330010013756602a605a6ea800c896600200314bd7044c8cc88cc88cc008008004896600200310038991981b1ba733036375200a6606c60660026606c606800297ae0330030033038002303600140d06eacc0c400cdd718170009980180198198011818800a05e2259800800c528c5660026464b30013371e911000018a518acc004cdc78009bae3019302f375404513371e6eb8c0c8c0cc008dd7180c18179baa0228a5040b48168dd718188009bac30300018998010011818800c528205640b914a0814a266e2401660026eacc04cc0acdd5000cdd7180a98159baa01e9bae3014302b375403c80b229410291816800c4cc008008c0b8006294102820568a50409864660020026eb0c0ac018896600200314bd7044cc89660033001002981718159baa00b980918159baa00b403513302d00233004004001899802002000a052302c001302d00140a88128cc024064c8c9660026042604e6ea8006264b3001302230283754602260526ea8c0b0c0a4dd5001c40062601c0028138dd6981598141baa0018b204c302a302737546054604e6ea8004c0a400a2c81222c81222c8120c0a0004c014014c09cc09cc09cc09c004c098c098005132323259800cc004c090c084dd500a4dd618121812800cdd5981200120228acc0066002600a0294a14a280fa2946264b300130160018a51899198008009bac30260052259800800c528456600264b30013375e6050604a6ea8004c030c094dd500c456600266ebcc030c094dd500099ba548010cc09c06d2f5c113371200930013756601a604a6ea80066eb8c03cc094dd500c4dd7180718129baa018404114a0811a29410231813800c528c4cc008008c0a0005022204a4080664464b300130100018800c52000408866e056600266e200080062005100140846600c02c6464b3001301e3024375400313259800980f98129baa300e30263754601c604c6ea800e20031337009000800a048375a6050604a6ea80062c8118c09cc090dd5180618121baa001302600398009bab300930213754601260426ea804a6eb8c02cc084dd500a4dd7180518109baa014403066e08dd6980818109baa014375a601c60426ea805101f45901f1812000981198119811981180098111811180f1baa01640704b30013009375a6018603a6ea80062b30013009375a6016603a6ea8006260126eb4c028c074dd5000c52820368a50406c4466e08dd69806980f1baa002337026eb4c02cc078dd50012cc004cdc40009bad3004301e3754005148002264b3001337106eb4c030c07cdd5001800c4dd69806180f9baa0038800a03a30033370666e04004dd69802180f1baa002375a6018603c6ea800901c22c8068c040c034dd500119198008009bac3011300e375400c44b30010018a6103d87a80008992cc004cdd7980998081baa001006899ba548000cc0480052f5c113300300330140024038602400280822c8058c030dd50040c024dd5001c590070c020004c00cdd5004452689b2b200201",
+      "hash": "eb61063e713db839d63324784772e84aa1b8433624123a7f8422babe"
+    },
+    {
+      "title": "subscription.subscription.else",
+      "redeemer": {
+        "schema": {}
+      },
+      "compiledCode": "59076a01010029800aba2aba1aba0aab9faab9eaab9dab9a488888896600264653001300800198041804800cdc3a400530080024888966002600460106ea800e2653001300d00198069807000cdc3a400091119912cc004c00c0062b3001300f37540150028b20208acc004c0200062b3001300f37540150028b20208b201a40342b30013001300c37540051332259800980198071baa0018cc004c048c03cdd5000c88966002600c60226ea800e264646600200200844b30010018a508acc004cdc79bae30180010038a51899801001180c800a02640586eb8c054c048dd5001c4c8cc004004008896600200314a115980099baf005301330170018a51899801001180c000a0244054808246026602860286028602860280032301330143014301430143014301400191809980a180a180a180a180a180a180a180a000cdc424001222323322330020020012259800800c00e26464b30013372200c00315980099b8f00600189bad3017002802a02a899802002180d801a02a375c602a002603000280b0c8c8cc0040040188966002003003899192cc004cdc8804000c56600266e3c02000626eacc06000a00a80b2266008008603800680b0dd7180b000980c800a02e14bd6f7b6300a40012301330143014301400191809980a180a180a180a000c8c04cc05000646026602860280032301330143014301430143014301430140019b804800922222222222223322598009809180e9baa0198cc0048896600266ebcc090c084dd500180144cdd7980418109baa0030018a50407d2259800800c5200089802998010011812000a0429803180f1baa00f980f1baa01648888c8c8cc89660033001300e302637540333758605260540053756605200680b22b3001300a0198acc004cdc3a4008604a6ea8c034c098dd500344c96600266e2400520008a518992cc004cdc49991199119801001000912cc0040062900044cc896600330013016302e3754005006802a02089809800c400502c1817800998010011818000a05a3758605a012605660506ea8020c03cc0a0dd50041801800c4c8cc004004008896600200314a3159800992cc0056600266ebd30103d87a80003015302b37540031323300100132330010013756602a605a6ea800c896600200314bd7044c8cc88cc88cc008008004896600200310038991981b1ba733036375200a6606c60660026606c606800297ae0330030033038002303600140d06eacc0c400cdd718170009980180198198011818800a05e2259800800c528c5660026464b30013371e911000018a518acc004cdc78009bae3019302f375404513371e6eb8c0c8c0cc008dd7180c18179baa0228a5040b48168dd718188009bac30300018998010011818800c528205640b914a0814a266e2401660026eacc04cc0acdd5000cdd7180a98159baa01e9bae3014302b375403c80b229410291816800c4cc008008c0b8006294102820568a50409864660020026eb0c0ac018896600200314bd7044cc89660033001002981718159baa00b980918159baa00b403513302d00233004004001899802002000a052302c001302d00140a88128cc024064c8c9660026042604e6ea8006264b3001302230283754602260526ea8c0b0c0a4dd5001c40062601c0028138dd6981598141baa0018b204c302a302737546054604e6ea8004c0a400a2c81222c81222c8120c0a0004c014014c09cc09cc09cc09c004c098c098005132323259800cc004c090c084dd500a4dd618121812800cdd5981200120228acc0066002600a0294a14a280fa2946264b300130160018a51899198008009bac30260052259800800c528456600264b30013375e6050604a6ea8004c030c094dd500c456600266ebcc030c094dd500099ba548010cc09c06d2f5c113371200930013756601a604a6ea80066eb8c03cc094dd500c4dd7180718129baa018404114a0811a29410231813800c528c4cc008008c0a0005022204a4080664464b300130100018800c52000408866e056600266e200080062005100140846600c02c6464b3001301e3024375400313259800980f98129baa300e30263754601c604c6ea800e20031337009000800a048375a6050604a6ea80062c8118c09cc090dd5180618121baa001302600398009bab300930213754601260426ea804a6eb8c02cc084dd500a4dd7180518109baa014403066e08dd6980818109baa014375a601c60426ea805101f45901f1812000981198119811981180098111811180f1baa01640704b30013009375a6018603a6ea80062b30013009375a6016603a6ea8006260126eb4c028c074dd5000c52820368a50406c4466e08dd69806980f1baa002337026eb4c02cc078dd50012cc004cdc40009bad3004301e3754005148002264b3001337106eb4c030c07cdd5001800c4dd69806180f9baa0038800a03a30033370666e04004dd69802180f1baa002375a6018603c6ea800901c22c8068c040c034dd500119198008009bac3011300e375400c44b30010018a6103d87a80008992cc004cdd7980998081baa001006899ba548000cc0480052f5c113300300330140024038602400280822c8058c030dd50040c024dd5001c590070c020004c00cdd5004452689b2b200201",
+      "hash": "eb61063e713db839d63324784772e84aa1b8433624123a7f8422babe"
+    }
+  ],
+  "definitions": {
+    "Int": {
+      "dataType": "integer"
+    },
+    "Option<cardano/address/StakeCredential>": {
+      "title": "Option",
+      "anyOf": [
+        {
+          "title": "Some",
+          "description": "An optional value.",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "$ref": "#/definitions/cardano~1address~1StakeCredential"
+            }
+          ]
+        },
+        {
+          "title": "None",
+          "description": "Nothing.",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": []
+        }
+      ]
+    },
+    "aiken/crypto/ScriptHash": {
+      "title": "ScriptHash",
+      "dataType": "bytes"
+    },
+    "aiken/crypto/VerificationKeyHash": {
+      "title": "VerificationKeyHash",
+      "dataType": "bytes"
+    },
+    "cardano/address/Address": {
+      "title": "Address",
+      "description": "A Cardano `Address` typically holding one or two credential references.\n\n Note that legacy bootstrap addresses (a.k.a. 'Byron addresses') are\n completely excluded from Plutus contexts. Thus, from an on-chain\n perspective only exists addresses of type 00, 01, ..., 07 as detailed\n in [CIP-0019 :: Shelley Addresses](https://github.com/cardano-foundation/CIPs/tree/master/CIP-0019/#shelley-addresses).",
+      "anyOf": [
+        {
+          "title": "Address",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "payment_credential",
+              "$ref": "#/definitions/cardano~1address~1PaymentCredential"
+            },
+            {
+              "title": "stake_credential",
+              "$ref": "#/definitions/Option<cardano~1address~1StakeCredential>"
+            }
+          ]
+        }
+      ]
+    },
+    "cardano/address/Credential": {
+      "title": "Credential",
+      "description": "A general structure for representing an on-chain `Credential`.\n\n Credentials are always one of two kinds: a direct public/private key\n pair, or a script (native or Plutus).",
+      "anyOf": [
+        {
+          "title": "VerificationKey",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+            }
+          ]
+        },
+        {
+          "title": "Script",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": [
+            {
+              "$ref": "#/definitions/aiken~1crypto~1ScriptHash"
+            }
+          ]
+        }
+      ]
+    },
+    "cardano/address/PaymentCredential": {
+      "title": "PaymentCredential",
+      "description": "A general structure for representing an on-chain `Credential`.\n\n Credentials are always one of two kinds: a direct public/private key\n pair, or a script (native or Plutus).",
+      "anyOf": [
+        {
+          "title": "VerificationKey",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "$ref": "#/definitions/aiken~1crypto~1VerificationKeyHash"
+            }
+          ]
+        },
+        {
+          "title": "Script",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": [
+            {
+              "$ref": "#/definitions/aiken~1crypto~1ScriptHash"
+            }
+          ]
+        }
+      ]
+    },
+    "cardano/address/StakeCredential": {
+      "title": "StakeCredential",
+      "description": "Represent a type of object that can be represented either inline (by hash)\n or via a reference (i.e. a pointer to an on-chain location).\n\n This is mainly use for capturing pointers to a stake credential\n registration certificate in the case of so-called pointer addresses.",
+      "anyOf": [
+        {
+          "title": "Inline",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "$ref": "#/definitions/cardano~1address~1Credential"
+            }
+          ]
+        },
+        {
+          "title": "Pointer",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": [
+            {
+              "title": "slot_number",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "transaction_index",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "certificate_index",
+              "$ref": "#/definitions/Int"
+            }
+          ]
+        }
+      ]
+    },
+    "cardano/assets/AssetName": {
+      "title": "AssetName",
+      "dataType": "bytes"
+    },
+    "cardano/assets/PolicyId": {
+      "title": "PolicyId",
+      "dataType": "bytes"
+    },
+    "recur/billing/SubscriptionDatum": {
+      "title": "SubscriptionDatum",
+      "description": "Immutable subscription state. Times are POSIX milliseconds.",
+      "anyOf": [
+        {
+          "title": "SubscriptionDatum",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": [
+            {
+              "title": "subscriber",
+              "$ref": "#/definitions/cardano~1address~1Credential"
+            },
+            {
+              "title": "merchant",
+              "$ref": "#/definitions/cardano~1address~1Credential"
+            },
+            {
+              "title": "merchant_address",
+              "$ref": "#/definitions/cardano~1address~1Address"
+            },
+            {
+              "title": "policy",
+              "$ref": "#/definitions/cardano~1assets~1PolicyId"
+            },
+            {
+              "title": "name",
+              "$ref": "#/definitions/cardano~1assets~1AssetName"
+            },
+            {
+              "title": "amount",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "period_ms",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "start",
+              "$ref": "#/definitions/Int"
+            },
+            {
+              "title": "periods",
+              "$ref": "#/definitions/Int"
+            }
+          ]
+        }
+      ]
+    },
+    "recur/billing/SubscriptionRedeemer": {
+      "title": "SubscriptionRedeemer",
+      "anyOf": [
+        {
+          "title": "Pull",
+          "dataType": "constructor",
+          "index": 0,
+          "fields": []
+        },
+        {
+          "title": "Cancel",
+          "dataType": "constructor",
+          "index": 1,
+          "fields": []
+        }
+      ]
+    }
+  }
+}
