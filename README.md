@@ -24,6 +24,10 @@ on ContractsLibrary.
 
 ## Verify in two minutes
 
+Needs Node 22+, [`just`](https://just.systems), Aiken v1.1.24 and Yaci DevKit
+0.12 (Linux x64 or macOS arm64). `npx cardano-init doctor` checks them and
+prints the install command for anything missing.
+
 ```bash
 just build                                # aiken build + off-chain + frontend
 just test                                 # 33 Aiken checks, unit tests, then a throwaway Yaci devnet
