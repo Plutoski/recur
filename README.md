@@ -12,6 +12,8 @@ unopened period back, while the merchant keeps what it already earned.
 Built for the Cardano DevX Hackathon, starting from `cardano-init` and composed
 on ContractsLibrary.
 
+![Recur](docs/landing.png)
+
 | | |
 | --- | --- |
 | Network | Preprod for the validator and app; a local Yaci devnet for the end-to-end test |
@@ -70,8 +72,8 @@ just frontend                                  # http://localhost:5173
 | ![](docs/merchant.png) | ![](docs/checkout.png) | ![](docs/subscriber.png) |
 
 _Screenshots are the real UI rendered with a test wallet against fixture
-subscriptions encoded by the off-chain library._ Each period is a stub: navy is
-paid, yellow is ready to pull, outlined is not open yet.
+subscriptions encoded by the off-chain library._ Each period is a tile: teal is
+paid, amber is ready to pull, outlined is not open yet.
 
 The same actions are in the CLI (`off-chain/.env.example` explains the keys):
 

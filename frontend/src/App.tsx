@@ -16,9 +16,37 @@ import { availableWallets, connect, makeProvider, txUrl, type WalletInfo } from 
 const LOVELACE = 1_000_000;
 const ada = (q: bigint) => {
   const n = Number(q) / LOVELACE;
-  return n.toLocaleString(undefined, { maximumFractionDigits: 6 });
+  return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 };
 const short = (s: string) => `${s.slice(0, 12)}…${s.slice(-6)}`;
+
+/** Two hues from an address, so each counterparty gets a recognisable avatar. */
+function Avatar({ seed }: { seed: string }) {
+  let h = 0;
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+  const a = h % 360;
+  const b = (a + 70 + ((h >> 9) % 90)) % 360;
+  return (
+    <span
+      className="avatar"
+      aria-hidden="true"
+      style={{ background: `linear-gradient(135deg, hsl(${a} 80% 62%), hsl(${b} 75% 48%))` }}
+    >
+      {seed.slice(-2).toUpperCase()}
+    </span>
+  );
+}
+
+/** "in 3 days", "in 4 h", "in 12 min" */
+function until(t: bigint, now: bigint) {
+  const ms = Number(t - now);
+  if (ms <= 0) return "now";
+  const min = Math.round(ms / 60_000);
+  if (min < 60) return `in ${Math.max(1, min)} min`;
+  const h = Math.round(min / 60);
+  if (h < 48) return `in ${h} h`;
+  return `in ${Math.round(h / 24)} days`;
+}
 
 const EVERY: { label: string; ms: number }[] = [
   { label: "minute (demo)", ms: 60_000 },
@@ -179,13 +207,11 @@ export function App() {
         <div className="wallet">
           {contract ? (
             <span className="addr" title={me}>
-              {short(me)}
+              <span className="dot" aria-hidden="true" /> {short(me)}
             </span>
-          ) : wallets.length === 0 ? (
-            <span className="hint">Install a Cardano wallet (Lace, Eternl) to connect</span>
-          ) : (
+          ) : wallets.length === 0 || !checkout ? null : (
             wallets.map((w) => (
-              <button key={w.id} className="btn btn-quiet" onClick={() => void onConnect(w.id)}>
+              <button key={w.id} className="btn btn-ghost" onClick={() => void onConnect(w.id)}>
                 {w.icon && <img src={w.icon} alt="" width={18} height={18} />} Connect {w.name}
               </button>
             ))
@@ -197,31 +223,58 @@ export function App() {
         <CheckoutCard c={checkout} contract={contract} now={now} run={run} />
       ) : (
         <>
-          <section className="intro">
-            <h1>Recurring payments, without a signature every month.</h1>
-            <p>
-              Lock a subscription once. The merchant pulls one period's payment as each period opens, never more.
-              Cancel any time and get every unopened period back.
-            </p>
-          </section>
-
-          <nav className="switch" aria-label="View">
-            <button aria-pressed={mode === "pay"} onClick={() => setMode("pay")}>
-              I pay
-            </button>
-            <button aria-pressed={mode === "earn"} onClick={() => setMode("earn")}>
-              I get paid
-            </button>
-          </nav>
-
-          {!contract ? (
-            <p className="empty">Connect a wallet to see your subscriptions.</p>
-          ) : mode === "pay" ? (
-            <PayList items={mine.asSubscriber} now={now} loading={loading} contract={contract} run={run} />
-          ) : (
+          {!contract && (
             <>
-              <LinkMaker me={me} />
-              <EarnList items={mine.asMerchant} now={now} loading={loading} contract={contract} run={run} />
+          <section className="hero">
+              <div className="hero-copy">
+                <h1>Subscriptions that pay themselves.</h1>
+                <p>
+                  Lock a plan once. The merchant collects one payment as each period opens, never early and never more.
+                  Cancel any time and every unopened period comes straight back.
+                </p>
+                {!contract && (
+                  <div className="hero-cta">
+                    {wallets.length === 0 ? (
+                      <span className="hint">Install a Cardano wallet such as Lace or Eternl, set to Preprod.</span>
+                    ) : (
+                      wallets.map((w) => (
+                        <button key={w.id} className="btn btn-primary" onClick={() => void onConnect(w.id)}>
+                          {w.icon && <img src={w.icon} alt="" width={20} height={20} />} Connect {w.name}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+              <DemoCard now={now} />
+            </section>
+              <HowItWorks />
+            </>
+          )}
+
+          {contract && (
+            <>
+              <div className="greet">
+                <h1>Your subscriptions</h1>
+                <p>Payments open on schedule. Merchants pull them; you can cancel any time.</p>
+              </div>
+              <Summary mine={mine} now={now} />
+              <nav className="tabs" aria-label="View">
+                <button aria-pressed={mode === "pay"} onClick={() => setMode("pay")}>
+                  I pay <span className="count">{mine.asSubscriber.length}</span>
+                </button>
+                <button aria-pressed={mode === "earn"} onClick={() => setMode("earn")}>
+                  I get paid <span className="count">{mine.asMerchant.length}</span>
+                </button>
+              </nav>
+              {mode === "pay" ? (
+                <PayList items={mine.asSubscriber} now={now} loading={loading} contract={contract} run={run} />
+              ) : (
+                <>
+                  <LinkMaker me={me} />
+                  <EarnList items={mine.asMerchant} now={now} loading={loading} contract={contract} run={run} />
+                </>
+              )}
             </>
           )}
         </>
@@ -244,8 +297,12 @@ export function App() {
       )}
 
       <footer className="foot">
-        Built on ContractsLibrary authorization. Script{" "}
-        <code title={contract?.address}>{contract ? short(contract.address) : "connect to view"}</code>
+        Built on ContractsLibrary authorization, running on Cardano Preprod.
+        {contract && (
+          <>
+            {" "}Contract <code title={contract.address}>{short(contract.address)}</code>
+          </>
+        )}
       </footer>
     </div>
   );
@@ -321,28 +378,33 @@ function PayList({ items, now, loading, contract, run }: { items: LiveSubscripti
   if (items.length === 0)
     return <p className="empty">{loading ? "Reading the chain…" : "No subscriptions yet. Open a merchant's checkout link to subscribe."}</p>;
   return (
-    <ul className="rows">
+    <ul className="rows" aria-label="Your subscriptions">
       {items.map((s) => {
         const d = s.datum;
         const opened = openedPeriods(d, now);
         const toMerchant = owed(d, s.held, now);
         const back = s.held - toMerchant;
-        const next = opened < d.periods ? `Next payment ${when(opensAt(d, opened + 1n))}` : "All periods open";
+        const nextAt = opensAt(d, opened + 1n);
+        const next = opened < d.periods ? `Next payment ${until(nextAt, now)}, ${when(nextAt)}` : "All periods open";
         return (
           <li key={s.utxo.input.txHash + s.utxo.input.outputIndex} className="row">
             <div className="row-head">
+              <Avatar seed={d.merchantAddress} />
+              <div className="row-id">
+                <span className="row-who" title={d.merchantAddress}>
+                  {short(d.merchantAddress)}
+                </span>
+                <span className="row-sub">{opened.toString()} of {d.periods.toString()} periods open</span>
+              </div>
               <span className="row-amt">
-                {ada(d.amount)} ADA <span className="per">every {everyLabel(d.periodMs)}</span>
-              </span>
-              <span className="row-who" title={d.merchantAddress}>
-                to {short(d.merchantAddress)}
+                {ada(d.amount)} ADA<span className="per">/{everyLabel(d.periodMs)}</span>
               </span>
             </div>
             <Strip states={stubs({ ...d, held: s.held, opened })} />
             <div className="row-foot">
               <span>{next}</span>
               <button
-                className="btn btn-quiet"
+                className="btn btn-danger"
                 onClick={() => void run("Cancelled", () => contract.cancel(s))}
                 title={`Merchant receives ${ada(toMerchant)} ADA they have earned. You get ${ada(back)} ADA back.`}
               >
@@ -415,12 +477,9 @@ function LinkMaker({ me }: { me: string }) {
 }
 
 function EarnList({ items, now, loading, contract, run }: { items: LiveSubscription[]; now: bigint; loading: boolean; contract: SubscriptionContract; run: Run }) {
-  const total = items.reduce((sum, s) => sum + pullable(s.datum, s.held, now), 0n);
   return (
     <section>
-      <h2 className="earn-h">
-        Subscribers <span className="earn-total">{ada(total)} ADA ready to pull</span>
-      </h2>
+      <h2 className="list-h">Subscribers</h2>
       {items.length === 0 ? (
         <p className="empty">{loading ? "Reading the chain…" : "No subscribers yet. Share your checkout link."}</p>
       ) : (
@@ -432,11 +491,15 @@ function EarnList({ items, now, loading, contract, run }: { items: LiveSubscript
             return (
               <li key={s.utxo.input.txHash + s.utxo.input.outputIndex} className="row">
                 <div className="row-head">
+                  <Avatar seed={d.subscriber.hash} />
+                  <div className="row-id">
+                    <span className="row-who">Subscriber {d.subscriber.hash.slice(0, 8)}</span>
+                    <span className="row-sub">
+                      {opened.toString()} of {d.periods.toString()} periods open
+                    </span>
+                  </div>
                   <span className="row-amt">
-                    {ada(d.amount)} ADA <span className="per">every {everyLabel(d.periodMs)}</span>
-                  </span>
-                  <span className="row-who">
-                    {opened.toString()} of {d.periods.toString()} periods open
+                    {ada(d.amount)} ADA<span className="per">/{everyLabel(d.periodMs)}</span>
                   </span>
                 </div>
                 <Strip states={stubs({ ...d, held: s.held, opened })} />
@@ -452,6 +515,83 @@ function EarnList({ items, now, loading, contract, run }: { items: LiveSubscript
         </ul>
       )}
     </section>
+  );
+}
+
+// ------------------------------------------------------------- how it works
+
+const STEPS = [
+  { t: "Share a checkout link", d: "The merchant sets the price, how often, and for how many periods." },
+  { t: "Subscribe with one signature", d: "The subscriber locks the plan in the Recur contract. No card, no repeat approvals." },
+  { t: "Collect as periods open", d: "The merchant pulls each payment when it opens. Cancelling returns every unopened period." },
+];
+
+function HowItWorks() {
+  return (
+    <section className="how" aria-label="How it works">
+      <ol>
+        {STEPS.map((s, i) => (
+          <li key={s.t}>
+            <span className="how-n">{i + 1}</span>
+            <h3>{s.t}</h3>
+            <p>{s.d}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ summary
+
+function Summary({ mine, now }: { mine: { asSubscriber: LiveSubscription[]; asMerchant: LiveSubscription[] }; now: bigint }) {
+  const perMonth = (xs: LiveSubscription[]) =>
+    xs
+      .filter((s) => openedPeriods(s.datum, now) < s.datum.periods)
+      .reduce((sum, s) => sum + (s.datum.amount * 2_592_000_000n) / s.datum.periodMs, 0n);
+  const ready = mine.asMerchant.reduce((sum, s) => sum + pullable(s.datum, s.held, now), 0n);
+  return (
+    <section className="summary" aria-label="Summary">
+      <div className="stat">
+        <span className="stat-label">You pay per month</span>
+        <span className="stat-value">{ada(perMonth(mine.asSubscriber))} ADA</span>
+      </div>
+      <div className="stat">
+        <span className="stat-label">You earn per month</span>
+        <span className="stat-value stat-in">{ada(perMonth(mine.asMerchant))} ADA</span>
+      </div>
+      <div className={`stat ${ready > 0n ? "stat-ready" : ""}`}>
+        <span className="stat-label">Ready to pull</span>
+        <span className="stat-value">{ada(ready)} ADA</span>
+      </div>
+    </section>
+  );
+}
+
+/** A sample subscription that fills in live, so the idea reads before connecting. */
+function DemoCard({ now }: { now: bigint }) {
+  const step = Number((now / 1500n) % 7n); // 0..6
+  const states: Stub[] = Array.from({ length: 6 }, (_, i) => (i < step - 1 ? "paid" : i < step ? "ready" : "locked"));
+  return (
+    <div className="demo" aria-label="Example subscription">
+      <div className="demo-top">
+        <Avatar seed="studio-pro-plan" />
+        <div className="row-id">
+          <span className="row-who">Studio Pro</span>
+          <span className="row-sub">Design tools, monthly</span>
+        </div>
+        <span className="row-amt">
+          25 ADA<span className="per">/month</span>
+        </span>
+      </div>
+      <Strip states={states} />
+      <div className="demo-foot">
+        <span>{states.filter((x) => x === "paid").length} paid</span>
+        <span className="legend">
+          <i className="key key-paid" /> paid <i className="key key-ready" /> ready <i className="key key-locked" /> locked
+        </span>
+      </div>
+    </div>
   );
 }
 
