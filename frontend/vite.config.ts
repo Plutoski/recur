@@ -34,6 +34,14 @@ export default defineConfig({
       },
     },
   },
-  build: { target: "es2022", chunkSizeWarningLimit: 6000 },
+  build: {
+    target: "es2022",
+    chunkSizeWarningLimit: 6000,
+    // Mesh pulls in CommonJS packages with circular requires
+    // (@harmoniclabs/cbor: SubCborRef <-> CborString). Keep every require
+    // lazy and in order, or a class extends a module that is not loaded yet
+    // and the production page is blank.
+    commonjsOptions: { strictRequires: true },
+  },
   optimizeDeps: { esbuildOptions: { target: "es2022" } },
 });
