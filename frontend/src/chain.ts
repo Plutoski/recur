@@ -34,8 +34,15 @@ export function makeProvider(): { provider: SubscriptionProvider; name: string }
     const url = `https://${demeter}.cardano-preprod.blockfrost-m1.demeter.run/api/v0`;
     return { provider: new BlockfrostProvider(url), name: "Demeter" };
   }
-  const koios = (env.VITE_KOIOS_TOKEN ?? "").trim();
-  return { provider: new KoiosProvider("preprod", koios || undefined), name: koios ? "Koios" : "public Koios" };
+  const token = (env.VITE_KOIOS_TOKEN ?? "").trim();
+  const koios = new KoiosProvider("preprod", (token || undefined) as string);
+  // Call Koios through this site's own /koios path, which the dev server
+  // (vite.config.ts) and Vercel (public/vercel.json) forward to
+  // preprod.koios.rest. A same-origin request cannot be stopped by CORS or a
+  // blocker extension, which is what a direct call ran into.
+  (koios as unknown as { _axiosInstance: { defaults: { baseURL: string } } })._axiosInstance.defaults.baseURL =
+    `${window.location.origin}/koios/api/v1`;
+  return { provider: koios, name: token ? "Koios" : "public Koios" };
 }
 
 export async function connect(id: string, provider: SubscriptionProvider): Promise<SubscriptionContract> {

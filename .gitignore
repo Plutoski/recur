@@ -31,3 +31,4 @@ frontend/.env.local
 devnet/.yaci-devnet.log
 devnet/logs/
 devnet/yaci-cli.history
+frontend/.vercel

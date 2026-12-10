@@ -16,3 +16,12 @@ build: _install _offchain
 
 clean:
     rm -rf node_modules dist
+
+# Build, then upload the finished site to Vercel (production). Aiken does not
+# run on Vercel, so the site is built here and uploaded as static files;
+# public/vercel.json carries the /koios forwarding rule. The first run asks
+# you to log in and name the project; the link is kept in frontend/.vercel.
+deploy: build
+    @if [ -d .vercel ]; then cp -R .vercel dist/; fi
+    cd dist && npx vercel --prod
+    @cp -R dist/.vercel . 2>/dev/null || true

@@ -42,6 +42,10 @@ test-integration:
 frontend: build-on-chain
     @just -f frontend/Justfile dev
 
+# Put the frontend online with Vercel (prints the live URL).
+deploy-web: build-on-chain
+    @just -f frontend/Justfile deploy
+
 # Publish the validator to the network in .env (preprod) as a reference script.
 deploy: build-on-chain
     @just -f off-chain/Justfile deploy
