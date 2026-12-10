@@ -407,3 +407,55 @@ test i11_pull_negative_amount_lock_fails() fail {
     pull_tx([locked(bad, usd(30), 0)], [], 1000, 1500),
   )
 }
+
+// --- Exclusive bounds, as the ledger actually passes them (audit A1)
+
+fn ledger_range(lo: Int, hi: Int) -> interval.Interval {
+  // [lo, hi): invalid-before inclusive, invalid-hereafter exclusive.
+  interval.Interval {
+    lower_bound: interval.IntervalBound {
+      bound_type: interval.Finite(lo),
+      is_inclusive: True,
+    },
+    upper_bound: interval.IntervalBound {
+      bound_type: interval.Finite(hi),
+      is_inclusive: False,
+    },
+  }
+}
+
+test i9_cancel_ending_exactly_at_next_period_owes_one_ok() {
+  // Valid until 2000 exclusive: the tx lands by 1999, period 2 is not open.
+  let tx = Transaction {
+    ..cancel_tx([to_merchant(usd(10), ref(0))], 0, 0),
+    validity_range: ledger_range(1500, 2000),
+  }
+  cancel(tx)
+}
+
+test i9_cancel_ending_after_next_period_opens_owes_two() fail {
+  // Valid until 2001 exclusive: the tx can land at 2000, when period 2 opens.
+  let tx = Transaction {
+    ..cancel_tx([to_merchant(usd(10), ref(0))], 0, 0),
+    validity_range: ledger_range(1500, 2001),
+  }
+  cancel(tx)
+}
+
+test i3_pull_with_exclusive_lower_bound_counts_from_next_ms() {
+  // (999, ...]: earliest landing is 1000, when period 1 opens.
+  let tx = Transaction {
+    ..pull_tx([locked(sub(), usd(30), 0)], [continuing(sub(), usd(20))], 0, 0),
+    validity_range: interval.Interval {
+      lower_bound: interval.IntervalBound {
+        bound_type: interval.Finite(999),
+        is_inclusive: False,
+      },
+      upper_bound: interval.IntervalBound {
+        bound_type: interval.PositiveInfinity,
+        is_inclusive: True,
+      },
+    },
+  }
+  pull(tx)
+}

@@ -58,8 +58,8 @@ required(t) = amount * periods - released(t)             // must stay locked
 ### Pull (merchant)
 
 The merchant takes any amount up to what has been released and not yet taken.
-`t` is the **lower** bound of the validity range, the earliest moment the
-transaction can land. An earlier `t` releases less, so the subscriber is never
+`t` is the earliest moment the transaction can land: the validity range's
+**lower** bound, plus 1 ms if that bound is exclusive. An earlier `t` releases less, so the subscriber is never
 overcharged by when the merchant submits.
 
 Rules:
@@ -94,8 +94,9 @@ Rules:
   `owed` of the asset to `merchant_address` and carries the inline datum
   `OutputReference` of the spent UTxO. The tag ties each payment to exactly one
   cancelled subscription.
-- C3. A malformed datum puts no obligation on Cancel, so a bad lock can never
-  trap the subscriber's funds.
+- C3. A malformed datum (one that decodes as a `SubscriptionDatum` but has a
+  non-positive `amount`, `period_ms` or `periods`) puts no obligation on
+  Cancel, so a bad schedule can never trap the subscriber's funds.
 
 ## Invariants
 
@@ -111,7 +112,7 @@ Rules:
 | I8 | Cancel pays the merchant everything earned and unpulled. | C2 |
 | I9 | The subscriber cannot dodge an opening period by choosing the validity range. | C2, upper bound |
 | I10 | One merchant payment cannot settle two cancellations (double satisfaction). | C2, tag |
-| I11 | A malformed lock never traps the subscriber's funds. | C3 |
+| I11 | A malformed schedule never traps the subscriber's funds. | C3 |
 
 ## Threat model and assumptions
 
@@ -126,3 +127,18 @@ Rules:
   the library's `authorization` caution): such a script must check what it
   approves.
 - Validity-range bounds are trusted to the ledger's slot-to-time conversion.
+- A UTxO sent to the script with **no datum**, or a datum that does not decode
+  as a `SubscriptionDatum`, names no owner and is locked forever. Only the
+  `subscribe` builder should send funds to the script.
+- Cancel tags the merchant's payment with an `OutputReference` inline datum.
+  If `merchant_address` is a script that requires a datum of its own shape,
+  that payment may be unspendable there. Merchants should receive at a key
+  address (or a smart wallet that accepts any datum) and may still authorize
+  with a script `merchant` credential.
+
+## Review
+
+An independent adversarial review (December 2026) found no path to steal or
+misroute funds. It proved two low-severity issues, both fixed: Cancel treated
+the ledger's exclusive upper bound as reachable (now `upper - 1`, tests
+`i9_cancel_ending_*`), and the no-datum case is now documented above.

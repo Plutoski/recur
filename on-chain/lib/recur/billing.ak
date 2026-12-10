@@ -10,7 +10,7 @@ use aiken/interval.{Finite}
 use cardano/address.{Address, Credential}
 use cardano/assets.{AssetName, PolicyId}
 use cardano/transaction.{
-  Datum, InlineDatum, Input, Output, OutputReference, Transaction,
+  Datum, InlineDatum, Input, Output, OutputReference, Transaction, ValidityRange,
 }
 use contracts_library/authorization
 
@@ -94,8 +94,8 @@ pub fn validate_pull(
   // P2
   expect well_formed(d)
   expect InlineDatum(_) = own_input.datum
-  // Earliest possible inclusion time.
-  expect Finite(t) = validity_range.lower_bound.bound_type
+  // Earliest possible inclusion time (an exclusive bound adds 1 ms).
+  let t = earliest(validity_range)
   let still_locked = required(d, t)
   // P4
   if still_locked <= 0 {
@@ -139,8 +139,9 @@ pub fn validate_cancel(
   if !well_formed(d) {
     True
   } else {
-    // Latest possible inclusion time.
-    expect Finite(t) = validity_range.upper_bound.bound_type
+    // Latest possible inclusion time. The ledger gives Plutus V3 an exclusive
+    // upper bound (invalid-hereafter), so the last reachable ms is one less.
+    let t = latest(validity_range)
     let due = owed(d, assets.quantity_of(own_input.value, d.policy, d.name), t)
     // C2
     due == 0 || list.any(
@@ -153,6 +154,26 @@ pub fn validate_cancel(
         ) >= due
       },
     )
+  }
+}
+
+/// Earliest time the transaction can be valid at. Fails on an open bound.
+pub fn earliest(range: ValidityRange) -> Int {
+  expect Finite(lo) = range.lower_bound.bound_type
+  if range.lower_bound.is_inclusive {
+    lo
+  } else {
+    lo + 1
+  }
+}
+
+/// Latest time the transaction can be valid at. Fails on an open bound.
+pub fn latest(range: ValidityRange) -> Int {
+  expect Finite(hi) = range.upper_bound.bound_type
+  if range.upper_bound.is_inclusive {
+    hi
+  } else {
+    hi - 1
   }
 }
 
