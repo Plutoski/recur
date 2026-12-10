@@ -314,3 +314,4 @@ a { color: var(--teal); }
 .greet h1 { font-size: clamp(1.8rem, 3.6vw, 2.4rem); letter-spacing: -0.035em; font-weight: 700; }
 .greet p { color: var(--muted); font-weight: 300; }
 @media (max-width: 860px) { .how ol { grid-template-columns: 1fr; } }
+.toast span { max-height: 40vh; overflow: auto; word-break: break-word; }

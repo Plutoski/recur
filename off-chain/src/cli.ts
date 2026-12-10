@@ -1,6 +1,7 @@
 import { MeshWallet, output, resolveScriptHash } from "@meshsdk/core";
 
 import {
+  describeError,
   hasBundledBlueprint,
   type LiveSubscription,
   openedPeriods,
@@ -140,7 +141,7 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(describeError(err));
   process.exit(1);
 });
 

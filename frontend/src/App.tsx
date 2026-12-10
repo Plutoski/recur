@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  describeError,
   type LiveSubscription,
   openedPeriods,
   opensAt,
@@ -189,8 +190,10 @@ export function App() {
       setToast({ kind: "ok", text: `${done}. It shows here once the block lands, usually within a minute.`, hash: tx.txHash });
       setTimeout(() => void refresh(), 25_000);
     } catch (e) {
-      const msg = (e as Error).message ?? String(e);
-      setToast({ kind: "error", text: /declin|reject|cancel/i.test(msg) ? "You declined in your wallet. Nothing was sent." : msg });
+      console.error("Recur transaction failed", e);
+      const msg = describeError(e);
+      const declined = /declin|user.*(reject|cancel)|SIGN_DECLINED/i.test(msg) && !/ledger/i.test(msg);
+      setToast({ kind: "error", text: declined ? "You declined in your wallet. Nothing was sent." : msg.slice(0, 900) });
     }
   }
 
