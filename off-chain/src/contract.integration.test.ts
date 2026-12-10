@@ -1,23 +1,27 @@
 import { existsSync } from "node:fs";
 
 import { config as loadDotenv } from "dotenv";
-import { MeshWallet, YaciProvider } from "@meshsdk/core";
+import { MeshWallet, output, spend, validity, YaciProvider, mConStr0 } from "@meshsdk/core";
+import { authorizationParts } from "@contracts-library/meshjs";
 import { describe, expect, it } from "vitest";
 
-import { GiftCardContract, hasBundledBlueprint } from "./contract.js";
+import {
+  hasBundledBlueprint,
+  type LiveSubscription,
+  SubscriptionContract,
+  subscriptionScript,
+  subscriptionToData,
+} from "./contract.js";
 import { resolveNetwork } from "./node.js";
 
-// End-to-end integration test: a full mint→lock→redeem round-trip against a
-// real local devnet (Yaci DevKit). It is gated so it runs ONLY when a devnet is
-// available and the on-chain blueprint has been built:
+// End-to-end on a real local devnet (Yaci DevKit): subscribe, the merchant
+// pulls period 1, a tampered over-pull is rejected by the validator, period 2
+// opens, and the subscriber cancels — the merchant is paid period 2 with the
+// tagged output and the subscriber gets period 3 back.
 //
-//   • INDEXER_URL — written to ../.env by `just -f test/Justfile dev`, or
-//     exported by the testing component's ephemeral `just test`.
-//   • a bundled blueprint — produced by the on-chain `just build`.
-//
-// Otherwise it skips, so `just test` stays green with no devnet. This file ends
-// in `.test.ts`, so it is excluded from the library build (tsconfig) and never
-// reaches the importable package — only the unit-tested `contract.ts` does.
+// Runs only when a devnet is up (INDEXER_URL) and the blueprint is bundled;
+// otherwise it skips. CARDANO_INIT_REQUIRE_DEVNET=1 turns a skip on a live
+// devnet into a failure.
 
 for (const path of ["../.env", ".env.local", ".env"]) {
   if (existsSync(path)) loadDotenv({ path, override: false });
@@ -26,119 +30,153 @@ for (const path of ["../.env", ".env.local", ".env"]) {
 const indexerUrl = (process.env.INDEXER_URL ?? "").trim();
 const adminUrl = (process.env.YACI_ADMIN_URL ?? "http://localhost:10000").trim();
 const canRun = indexerUrl !== "" && hasBundledBlueprint();
-
-// When set (by the end-to-end CI smoke test), a skip is a failure — but only
-// once a devnet is actually live (INDEXER_URL set). The top-level `just test`
-// also runs this suite standalone with no devnet (blank INDEXER_URL) before the
-// devnet phase; that skip is expected and must stay green. So strict mode fails
-// only when the devnet is up yet the round-trip still can't run (e.g. the
-// on-chain blueprint wasn't bundled) — a real, actionable breakage.
 const requireDevnet = (process.env.CARDANO_INIT_REQUIRE_DEVNET ?? "").trim() !== "";
 
 if (requireDevnet && indexerUrl !== "" && !hasBundledBlueprint()) {
-  describe("GiftCard round-trip on a Yaci devnet", () => {
+  describe("Recur on a Yaci devnet", () => {
     it("must run under CARDANO_INIT_REQUIRE_DEVNET (devnet is live)", () => {
-      throw new Error(
-        "Devnet is live but no bundled blueprint — build the on-chain component first.",
-      );
+      throw new Error("Devnet is live but no bundled blueprint — build the on-chain component first.");
     });
   });
 }
 
+const ADA = 1_000_000n;
+const PERIOD_MS = 60_000n;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Poll `fn` until `ok(result)` or we run out of tries. */
-async function poll<T>(
-  fn: () => Promise<T>,
-  ok: (v: T) => boolean,
-  tries = 60,
-  ms = 1000,
-): Promise<T> {
+async function poll<T>(fn: () => Promise<T>, ok: (v: T) => boolean, tries = 90, ms = 1000): Promise<T> {
   let last!: T;
   for (let i = 0; i < tries; i++) {
-    last = await fn();
-    if (ok(last)) return last;
-    await wait(ms);
-  }
-  throw new Error("timed out waiting for the devnet to reach the expected state");
-}
-
-/**
- * Wait until a submitted tx is on-chain (its outputs are queryable). The
- * indexer returns 404 for a not-yet-included tx, so tolerate errors and retry.
- */
-async function confirmed(
-  provider: YaciProvider,
-  txHash: string,
-  tries = 60,
-  ms = 1000,
-): Promise<void> {
-  for (let i = 0; i < tries; i++) {
     try {
-      const utxos = await provider.fetchUTxOs(txHash);
-      if (utxos.length > 0) return;
+      last = await fn();
+      if (ok(last)) return last;
     } catch {
-      // not indexed yet — keep waiting
+      // not indexed yet
     }
     await wait(ms);
   }
-  throw new Error(`tx ${txHash} was not confirmed on the devnet in time`);
+  throw new Error("timed out waiting for the devnet");
 }
 
-(canRun ? describe : describe.skip)("GiftCard round-trip on a Yaci devnet", () => {
-  it("mints + locks a gift card, then redeems it", async () => {
+const confirmed = (provider: YaciProvider, txHash: string) =>
+  poll(() => provider.fetchUTxOs(txHash), (u) => u.length > 0);
+
+/** The faucet refuses a top-up while its previous one is still landing: retry. */
+async function topup(provider: YaciProvider, address: string, ada: string) {
+  for (let i = 0; ; i++) {
+    try {
+      return await provider.addressTopup(address, ada);
+    } catch (err) {
+      if (i >= 15) throw err;
+      await wait(2000);
+    }
+  }
+}
+
+async function fundedWallet(provider: YaciProvider) {
+  const brewed = MeshWallet.brew();
+  const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
+  const wallet = new MeshWallet({
+    networkId: 0,
+    fetcher: provider,
+    submitter: provider,
+    key: { type: "mnemonic", words },
+  });
+  await wallet.init();
+  const address = await wallet.getChangeAddress();
+  await topup(provider, address, "10"); // collateral
+  await topup(provider, address, "1000");
+  await poll(() => provider.fetchAddressUTxOs(address), (u) => u.length >= 2);
+  return { wallet, address, words };
+}
+
+const lovelaceAt = async (provider: YaciProvider, address: string) =>
+  (await provider.fetchAddressUTxOs(address)).reduce(
+    (sum, u) => sum + BigInt(u.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0"),
+    0n,
+  );
+
+(canRun ? describe : describe.skip)("Recur on a Yaci devnet", () => {
+  it("subscribe → pull → tampered pull rejected → cancel pays the merchant", async () => {
     const provider = new YaciProvider(indexerUrl, adminUrl);
-
-    // A fresh throwaway wallet — no seed phrase needed, the devnet faucet funds
-    // it. (brew() returns the mnemonic words; tolerate string or string[].)
-    const brewed = MeshWallet.brew();
-    const words = Array.isArray(brewed) ? brewed : String(brewed).split(" ");
-    const wallet = new MeshWallet({
-      networkId: 0,
-      fetcher: provider,
-      submitter: provider,
-      key: { type: "mnemonic", words },
-    });
-    await wallet.init();
-    const address = await wallet.getChangeAddress();
-
-    // Fund from the faucet: a small UTxO usable as collateral + a large one to
-    // spend. NOTE: Yaci's topup amount is in ADA, not lovelace. Wait until both
-    // UTxOs are indexed before building a transaction.
-    await provider.addressTopup(address, "10"); // 10 ADA (collateral)
-    await provider.addressTopup(address, "10000"); // 10,000 ADA (funds)
-    await poll(
-      () => provider.fetchAddressUTxOs(address),
-      (utxos) => utxos.length >= 2,
-    );
-
+    const subscriber = await fundedWallet(provider);
+    const merchant = await fundedWallet(provider);
     const network = await resolveNetwork(
-      {
-        network: "preview",
-        networkId: 0,
-        provider: { kind: "yaci", url: indexerUrl, adminUrl },
-        mnemonic: words,
-      },
+      { network: "preview", networkId: 0, provider: { kind: "yaci", url: indexerUrl, adminUrl }, mnemonic: subscriber.words },
       provider,
     );
-    const contract = new GiftCardContract({ provider, network, wallet });
+    const asSubscriber = new SubscriptionContract({ provider, network, networkId: 0, wallet: subscriber.wallet });
+    const asMerchant = new SubscriptionContract({ provider, network, networkId: 0, wallet: merchant.wallet });
 
-    // Create: mint a unique token and lock 5 ADA at the redeem script address.
-    const create = await contract.createGiftCard("IntegrationGift", {
-      lovelace: 5_000_000n,
+    // Subscribe: 5 ADA per minute for 3 minutes, period 1 payable now.
+    const start = BigInt(Date.now()) - 5_000n;
+    const sub = await asSubscriber.subscribe({
+      merchantAddress: merchant.address,
+      amount: 5n * ADA,
+      periodMs: PERIOD_MS,
+      periods: 3n,
+      start,
     });
-    await create.sign();
-    await create.submit();
-    await confirmed(provider, create.txHash);
+    await sub.sign();
+    await sub.submit();
+    await confirmed(provider, sub.txHash);
 
-    const giftUtxo = await contract.getGiftCardUtxo(create.txHash);
-    expect(giftUtxo, "the create tx should produce a gift-card UTxO").toBeDefined();
+    const find = async (): Promise<LiveSubscription | undefined> =>
+      (await asMerchant.mine()).asMerchant.find((s) => s.datum.start === start);
+    let live = await poll(find, (s) => s !== undefined);
+    expect(live!.held).toBe(15n * ADA);
+    expect((await asSubscriber.mine()).asSubscriber.some((s) => s.datum.start === start)).toBe(true);
 
-    // Redeem: burn the token and release the locked assets back to the wallet.
-    const redeem = await contract.redeemGiftCard(giftUtxo!);
-    await redeem.sign();
-    await redeem.submit();
-    await confirmed(provider, redeem.txHash);
-    expect(redeem.txHash).toMatch(/^[0-9a-f]{64}$/);
-  }, 180_000);
+    // A tampered pull that takes two periods at once must not validate: the
+    // builder evaluates the script against the real ledger context and the
+    // validator fails it.
+    const tampered = await asMerchant.builder
+      .build(
+        [
+          spend.plutus({ utxo: live!.utxo, script: subscriptionScript(), redeemer: { data: mConStr0([]) } }),
+          authorizationParts(live!.datum.merchant, undefined),
+          validity({ from: Number(start) }),
+          output({
+            address: asMerchant.address,
+            value: { lovelace: 5n * ADA },
+            datum: { type: "inline", data: subscriptionToData(live!.datum) },
+          }),
+        ],
+        { payer: merchant.wallet },
+      )
+      .then(
+        () => "built",
+        (e: Error) => `${e.message} ${JSON.stringify((e as { details?: unknown }).details ?? "")}`,
+      );
+    expect(tampered).toMatch(/script evaluation failed/);
+
+    // Pull period 1: 10 ADA stays locked.
+    const pull = await asMerchant.pull(live!);
+    await pull.sign();
+    await pull.submit();
+    await confirmed(provider, pull.txHash);
+    live = await poll(find, (s) => s !== undefined && s.utxo.input.txHash === pull.txHash);
+    expect(live!.held).toBe(10n * ADA);
+
+    // Nothing more to pull until period 2 opens.
+    await expect(asMerchant.pull(live!)).rejects.toThrow(/Nothing to pull/);
+
+    // Wait for period 2, then the subscriber cancels.
+    const periodTwo = Number(start + PERIOD_MS) + 3_000;
+    await wait(Math.max(0, periodTwo - Date.now()));
+    const merchantBefore = await lovelaceAt(provider, merchant.address);
+    const cancel = await asSubscriber.cancel(live!);
+    await cancel.sign();
+    await cancel.submit();
+    await confirmed(provider, cancel.txHash);
+
+    // The merchant received period 2 (5 ADA) in an output tagged with the
+    // cancelled subscription's reference; nothing is left at the script.
+    const outs = await provider.fetchUTxOs(cancel.txHash);
+    const paid = outs.find((u) => u.output.address === merchant.address && u.output.plutusData !== undefined);
+    expect(paid, "a tagged payment to the merchant").toBeDefined();
+    expect(BigInt(paid!.output.amount.find((a) => a.unit === "lovelace")!.quantity)).toBe(5n * ADA);
+    expect(await lovelaceAt(provider, merchant.address)).toBe(merchantBefore + 5n * ADA);
+    expect(await find()).toBeUndefined();
+  }, 300_000);
 });

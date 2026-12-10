@@ -1,4 +1,4 @@
-# Off-chain component (MeshJS) — GiftCard
+# Off-chain component (MeshJS): Recur subscriptions
 # Part of recur
 #
 # @meshsdk/core is pinned exactly in package.json. Since 1.9.2, MeshWallet
@@ -23,20 +23,33 @@ build: _install
 test: _install
     @npm run --silent test
 
-# Status: show the loaded blueprint and whether the env is ready for txs.
+# Status: blueprint, script address, and whether the env is ready for txs.
 dev: _install
-    npm run start
+    npx tsx src/cli.ts status
 
-# Create a gift card: mint a token and lock <lovelace> at the script address.
-# Submits to the local devnet if one is running (INDEXER_URL in ../.env), else
-# to Demeter (needs DEMETER_API_KEY). Needs MNEMONIC either way — see
-# .env.example.
-create token lovelace: _install
-    npx tsx src/cli.ts create {{token}} {{lovelace}}
+# Print a fresh throwaway mnemonic for MNEMONIC in .env.local.
+new-wallet: _install
+    @npx tsx src/cli.ts new-wallet
 
-# Redeem the gift card produced by the create transaction <txhash>.
-redeem txhash: _install
-    npx tsx src/cli.ts redeem {{txhash}}
+# Publish the validator as a reference script (prints script hash + address).
+deploy: _install
+    npx tsx src/cli.ts deploy
+
+# Subscribe: <ada> per period to <merchant>, <n> periods of <secs> seconds.
+subscribe merchant ada secs n: _install
+    npx tsx src/cli.ts subscribe {{merchant}} {{ada}} {{secs}} {{n}}
+
+# Subscriptions the wallet pays or receives.
+list: _install
+    npx tsx src/cli.ts list
+
+# Merchant: pull what has opened. <ref> is txhash#index from `list`.
+pull ref: _install
+    npx tsx src/cli.ts pull {{ref}}
+
+# Subscriber: cancel. The merchant is paid what it earned; the rest comes back.
+cancel ref: _install
+    npx tsx src/cli.ts cancel {{ref}}
 
 clean:
     @rm -rf node_modules dist

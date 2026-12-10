@@ -1,123 +1,141 @@
-import { getBundledValidators, hasBundledBlueprint } from "./contract.js";
-import { createGiftCardContractFromEnv, loadEnv, topupOnDevnet } from "./node.js";
+import { MeshWallet, output, resolveScriptHash } from "@meshsdk/core";
 
-// Runnable entry point for `just dev` / `npm start` and the `create` / `redeem`
-// commands. It submits real transactions when the blueprint is bundled and the
-// required environment variables are present, and degrades to guidance
-// otherwise. The blueprint is bundled from ../blueprint/plutus.json before this
-// runs (the npm "pre" hooks call scripts/bundle-blueprint.mjs).
-//
-//   npm start                       # status: blueprint + env readiness
-//   npx tsx src/cli.ts create <name> <lovelace>
-//   npx tsx src/cli.ts redeem <createTxHash>
+import {
+  hasBundledBlueprint,
+  type LiveSubscription,
+  openedPeriods,
+  opensAt,
+  pullable,
+  subscriptionCode,
+  subscriptionScript,
+} from "./contract.js";
+import { createSubscriptionContractFromEnv, loadEnv, topupOnDevnet } from "./node.js";
 
-function printStatus(): void {
-  if (!hasBundledBlueprint()) {
-    console.log("No blueprint bundled.");
-    console.log(
-      "Build the on-chain component first:  just -f ../on-chain/Justfile build",
-    );
-    return;
-  }
+// Recur CLI. Run through the off-chain Justfile, e.g.
+//   just -f off-chain/Justfile subscribe <merchant_addr> 5 2592000 12
+// Connection and secrets come from ../.env and .env.local (see .env.example).
 
-  const { giftCard, redeem } = getBundledValidators();
-  console.log("Bundled on-chain blueprint:");
-  console.log(`  gift_card (mint):  ${giftCard.length} hex chars`);
-  console.log(`  redeem    (spend): ${redeem.length} hex chars`);
-  console.log("");
+const USAGE = `Usage: tsx src/cli.ts <command>
+  status                                   blueprint, script address, wallet
+  new-wallet                               print a fresh test mnemonic
+  deploy                                   publish the validator as a reference script
+  subscribe <merchant> <ada> <secs> <n>    lock <ada> per period, <n> periods of <secs>
+  list                                     subscriptions you pay or receive
+  pull <txhash#index>                      merchant: take what has opened
+  cancel <txhash#index>                    subscriber: end it, merchant gets earnings`;
 
-  const env = loadEnv();
-  if (env.ok) {
-    console.log("Environment ready.");
-    console.log("Run a transaction:");
-    console.log("  npx tsx src/cli.ts create <tokenName> <lovelace>");
-    console.log("  npx tsx src/cli.ts redeem <createTxHash>");
-  } else {
-    console.log("To submit transactions, set the following (see .env.example):");
-    for (const key of env.missing) console.log(`  - ${key}`);
-  }
+
+function fmt(s: LiveSubscription, now: bigint): string {
+  const d = s.datum;
+  const opened = openedPeriods(d, now);
+  const next = opened < d.periods ? new Date(Number(opensAt(d, opened + 1n))).toISOString() : "none";
+  const unit = d.policyId === "" ? "ADA" : "units";
+  const show = (q: bigint) => (d.policyId === "" ? `${Number(q) / 1e6}` : `${q}`);
+  return [
+    `${s.utxo.input.txHash}#${s.utxo.input.outputIndex}`,
+    `  ${show(d.amount)} ${unit} every ${Number(d.periodMs) / 1000}s, ${opened}/${d.periods} periods opened`,
+    `  locked ${show(s.held)} ${unit}, pullable now ${show(pullable(d, s.held, now))} ${unit}, next opens ${next}`,
+  ].join("\n");
 }
 
-function requireEnv() {
-  if (!hasBundledBlueprint()) {
-    throw new Error(
-      "No blueprint bundled. Build on-chain first: " +
-        "just -f ../on-chain/Justfile build",
-    );
+async function context() {
+  const result = loadEnv();
+  if (!result.ok) {
+    console.error(`Missing configuration: ${result.missing.join(", ")}. See off-chain/.env.example.`);
+    process.exit(1);
   }
-  const env = loadEnv();
-  if (!env.ok) {
-    throw new Error(
-      `Missing required configuration: ${env.missing.join(", ")}. ` +
-        "See .env.example.",
-    );
-  }
-  return env.env;
+  const ctx = await createSubscriptionContractFromEnv({ env: result.env });
+  return { ...ctx, env: result.env };
 }
 
-async function create(tokenName: string, lovelace: string): Promise<void> {
-  const env = requireEnv();
-  const { contract, wallet, provider } = await createGiftCardContractFromEnv({ env });
-
-  // On a local devnet, top the wallet up from the faucet so a fresh wallet has
-  // funds + collateral. Amount is in ADA. No-op (and not needed) on Blockfrost.
-  const address = await wallet.getChangeAddress();
-  const topped = await topupOnDevnet(provider, address, "10000"); // 10,000 ADA
-  if (topped) console.log(`Funded ${address.slice(0, 20)}… from the devnet faucet.`);
-
-  const built = await contract.createGiftCard(tokenName, { lovelace: BigInt(lovelace) });
-  await built.sign(); // the wallet signs
-  await built.submit();
-  const { txHash } = built;
-
-  console.log(`Gift card "${tokenName}" created.`);
-  console.log(`  tx: ${txHash}`);
-  console.log("Once it is confirmed on chain, redeem it with:");
-  console.log(`  npx tsx src/cli.ts redeem ${txHash}`);
+async function find(ref: string): Promise<{ s: LiveSubscription; c: Awaited<ReturnType<typeof context>> }> {
+  const [txHash, idx] = ref.split("#");
+  const c = await context();
+  const s = (await c.contract.list()).find(
+    (x) => x.utxo.input.txHash === txHash && x.utxo.input.outputIndex === Number(idx ?? 0),
+  );
+  if (!s) throw new Error(`No subscription UTxO ${ref} at ${c.contract.address}`);
+  return { s, c };
 }
 
-async function redeem(createTxHash: string): Promise<void> {
-  const env = requireEnv();
-  const { contract } = await createGiftCardContractFromEnv({ env });
-
-  const giftCardUtxo = await contract.getGiftCardUtxo(createTxHash);
-  if (giftCardUtxo === undefined) {
-    throw new Error(
-      `No gift-card UTxO (output with an inline datum) found in tx ${createTxHash}.`,
-    );
-  }
-
-  const built = await contract.redeemGiftCard(giftCardUtxo);
-  await built.sign();
-  await built.submit();
-  const { txHash } = built;
-
-  console.log("Gift card redeemed; assets released to your wallet.");
-  console.log(`  tx: ${txHash}`);
-}
-
-async function main(): Promise<void> {
-  const [command, ...args] = process.argv.slice(2);
-
-  switch (command) {
-    case undefined:
+async function main() {
+  const [cmd, ...args] = process.argv.slice(2);
+  const now = BigInt(Date.now());
+  switch (cmd) {
     case "status":
-      printStatus();
-      break;
-    case "create":
-      if (args.length < 2) {
-        throw new Error("usage: create <tokenName> <lovelace>");
+    case undefined: {
+      console.log(`Blueprint bundled: ${hasBundledBlueprint()}`);
+      if (hasBundledBlueprint()) console.log(`Validator size: ${subscriptionCode().length / 2} bytes`);
+      const result = loadEnv();
+      if (!result.ok) {
+        console.log(`Not ready to submit. Missing: ${result.missing.join(", ")}`);
+        return;
       }
-      await create(args[0]!, args[1]!);
-      break;
-    case "redeem":
-      if (args.length < 1) {
-        throw new Error("usage: redeem <createTxHash>");
-      }
-      await redeem(args[0]!);
-      break;
+      const { contract, env } = await context();
+      console.log(`Network: ${env.network} via ${env.provider.kind}`);
+      console.log(`Script hash:    ${resolveScriptHash(subscriptionScript().code, "V3")}`);
+      console.log(`Script address: ${contract.address}`);
+      console.log(`Your address:   ${(await contract.me()).address}`);
+      return;
+    }
+    case "new-wallet": {
+      const words = MeshWallet.brew();
+      console.log(Array.isArray(words) ? words.join(" ") : words);
+      return;
+    }
+    case "deploy": {
+      // Publishes the validator on chain as a reference script held at the
+      // deployer's own address, so explorers and other builders can find it.
+      const { contract } = await context();
+      const me = (await contract.me()).address;
+      const built = await contract.builder.build(
+        [output({ address: me, value: { lovelace: 20_000_000n }, scriptRef: subscriptionScript(), label: "reference" })],
+        { payer: contract.wallet },
+      );
+      await built.sign();
+      await built.submit();
+      console.log(`Deployed. Reference script UTxO: ${built.txHash}#0`);
+      console.log(`Script hash:    ${resolveScriptHash(subscriptionScript().code, "V3")}`);
+      console.log(`Script address: ${contract.address}`);
+      return;
+    }
+    case "subscribe": {
+      const [merchant, ada, secs, n] = args;
+      if (!merchant || !ada || !secs || !n) throw new Error(USAGE);
+      const { contract, wallet, provider } = await context();
+      await topupOnDevnet(provider, await wallet.getChangeAddress(), "1000");
+      const built = await contract.subscribe({
+        merchantAddress: merchant,
+        amount: BigInt(Math.round(Number(ada) * 1e6)),
+        periodMs: BigInt(secs) * 1000n,
+        periods: BigInt(n),
+      });
+      await built.sign();
+      await built.submit();
+      console.log(`Subscribed. Subscription: ${built.txHash}#0`);
+      return;
+    }
+    case "list": {
+      const { contract } = await context();
+      const { asSubscriber, asMerchant } = await contract.mine();
+      console.log(`You pay (${asSubscriber.length}):`);
+      for (const s of asSubscriber) console.log(fmt(s, now));
+      console.log(`You receive (${asMerchant.length}):`);
+      for (const s of asMerchant) console.log(fmt(s, now));
+      return;
+    }
+    case "pull":
+    case "cancel": {
+      if (!args[0]) throw new Error(USAGE);
+      const { s, c } = await find(args[0]);
+      const built = cmd === "pull" ? await c.contract.pull(s) : await c.contract.cancel(s);
+      await built.sign();
+      await built.submit();
+      console.log(`${cmd === "pull" ? "Pulled" : "Cancelled"}: ${built.txHash}`);
+      return;
+    }
     default:
-      throw new Error(`Unknown command "${command}". Use: status | create | redeem`);
+      console.log(USAGE);
   }
 }
 
@@ -125,3 +143,4 @@ main().catch((err) => {
   console.error(err instanceof Error ? err.message : err);
   process.exit(1);
 });
+
