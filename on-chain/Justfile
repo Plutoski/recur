@@ -11,3 +11,7 @@ test:
 clean:
     @rm -rf build/
     @rm -f plutus.json
+
+# Weaken each validator rule in turn and prove a test catches it.
+mutate:
+    @python3 scripts/mutate.py .
