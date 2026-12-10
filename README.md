@@ -19,7 +19,7 @@ on ContractsLibrary.
 | Network | Preprod for the validator and app; a local Yaci devnet for the end-to-end test |
 | Script hash | `eb61063e713db839d63324784772e84aa1b8433624123a7f8422babe` |
 | Preprod script address | `addr_test1wr4kzp37wy7mswwkxvj8s3mjap92rwzrxcjpywnlss3t40szl5ccn` |
-| Preprod reference script | _pending: tx hash added after `just deploy`_ |
+| Preprod reference script | [`aff82af8eee7ccf2ca8f4803a32f90095dbe23d1d88f96d8a13f2fbbd45c3ec8`](https://preprod.cardanoscan.io/transaction/aff82af8eee7ccf2ca8f4803a32f90095dbe23d1d88f96d8a13f2fbbd45c3ec8) |
 | Tests | 33 Aiken checks, 7 off-chain unit tests, 1 devnet end-to-end test |
 | Mutation check | 13 of 13 weakened rules caught (`just -f on-chain/Justfile mutate`) |
 | Team | lhordkrane |
@@ -160,7 +160,7 @@ and runs `aiken check`. All 13 mutations make a test fail.
 | --- | --- |
 | Validator, rules, tests | Real; run with `just test` |
 | End-to-end flow | Real, on a local Yaci devnet |
-| Preprod deployment | Script address fixed by the hash above; reference-script tx pending `just deploy` |
+| Preprod deployment | Script address fixed by the hash above; reference-script tx deployed (linked above) |
 | Frontend | Real, preprod-only; tested in a headless browser with a test wallet |
 | Plan names | Off-chain only (in the checkout link); the chain stores amount and schedule |
 | Top-ups and plan changes | Not built: cancel and resubscribe |
