@@ -219,6 +219,32 @@ export function paymentCredential(address: string): Credential {
   return scriptHash ? { kind: "script", hash: scriptHash } : { kind: "key", hash: pubKeyHash };
 }
 
+// --------------------------------------------------------------- errors
+
+/**
+ * The whole story of a failed build or submit, as text: the message, the
+ * builder's details (a ledger rejection reason lives there) and every cause
+ * underneath, including a provider's HTTP response body.
+ */
+export function describeError(err: unknown): string {
+  const parts: string[] = [];
+  const seen = new Set<unknown>();
+  let cur: unknown = err;
+  while (cur && !seen.has(cur) && parts.length < 6) {
+    seen.add(cur);
+    const e = cur as { message?: unknown; details?: unknown; data?: unknown; response?: { data?: unknown }; cause?: unknown };
+    if (typeof e.message === "string") parts.push(e.message);
+    else if (typeof cur === "string") parts.push(cur);
+    for (const extra of [e.details, e.data, e.response?.data]) {
+      if (extra !== undefined && extra !== null && extra !== "") {
+        parts.push(typeof extra === "string" ? extra : JSON.stringify(extra, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
+      }
+    }
+    cur = e.cause;
+  }
+  return parts.join(" | ") || String(err);
+}
+
 // --------------------------------------------------------------- contract
 
 export type SubscriptionProvider = IFetcher & ISubmitter;
