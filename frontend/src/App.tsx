@@ -155,6 +155,8 @@ export function App() {
     if (!contract) return;
     setLoading(true);
     try {
+      // Re-read the address too: switching accounts inside Lace changes it.
+      setMe((await contract.me()).address);
       setMine(await contract.mine());
     } catch (e) {
       setToast({ kind: "error", text: `Could not read subscriptions: ${(e as Error).message}` });
@@ -177,6 +179,14 @@ export function App() {
     } catch (e) {
       setToast({ kind: "error", text: (e as Error).message });
     }
+  }
+
+  /** CIP-30 has no disconnect call, so the app forgets the wallet. */
+  function disconnect() {
+    setContract(null);
+    setMe("");
+    setMine({ asSubscriber: [], asMerchant: [] });
+    setToast(null);
   }
 
   /** Build, sign and submit; the same flow for every action. */
@@ -206,9 +216,14 @@ export function App() {
         <span className="net">Preprod</span>
         <div className="wallet">
           {contract ? (
-            <span className="addr" title={me}>
-              <span className="dot" aria-hidden="true" /> {short(me)}
-            </span>
+            <>
+              <span className="addr" title={me}>
+                <span className="dot" aria-hidden="true" /> {short(me)}
+              </span>
+              <button className="btn btn-ghost btn-sm" onClick={disconnect}>
+                Disconnect
+              </button>
+            </>
           ) : wallets.length === 0 || !checkout ? null : (
             wallets.map((w) => (
               <button key={w.id} className="btn btn-ghost" onClick={() => void onConnect(w.id)}>
